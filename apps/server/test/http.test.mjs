@@ -883,6 +883,12 @@ test("revocation rejects reads, discovery, and retries and survives restart", as
   await app.call("GET", app.root, undefined, 404);
 });
 
+test("hosted entry point links with the service origin's scheme behind a plain HTTP runtime", async (t) => {
+  const app = await start(t, { TALKTO_SERVICE_ORIGIN: "https://127.0.0.1:8787" }, true);
+  const body = await (await app.raw("/health")).json();
+  assert.equal(body.meta.instructions.url, "https://127.0.0.1:8787/instructions");
+});
+
 test("invalid runtime configuration fails closed without leaking credentials", async (t) => {
   const app = await start(t, { TALKTO_SERVER_ID: "not-an-id" });
   const result = await app.call("GET", "/v1/servers", undefined, 503);
