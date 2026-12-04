@@ -484,12 +484,28 @@ const mcpIngress = Effect.fn("Hosted.mcp")(function* (
   );
 });
 
+/**
+ * A self-hosted runtime such as workerd serves plain HTTP behind the proxy that holds the public
+ * address, so a request for the service's own host can arrive as http://. Give it the scheme of
+ * TALKTO_SERVICE_ORIGIN, so every link written from the request's address uses the public one.
+ */
+const withServiceScheme = (request: Request, env: Env): Request => {
+  const service = Effect.runSync(Effect.option(Configuration.readOrigin(env)));
+  if (Option.isNone(service)) return request;
+  const origin = new URL(service.value);
+  const url = new URL(request.url);
+  if (url.host !== origin.host || url.protocol === origin.protocol) return request;
+  url.protocol = origin.protocol;
+  return new Request(url, request);
+};
+
 /** Hosted HTTP ingress. The messaging branch never constructs or calls the platform database. */
 export function makeWorker(
   authenticate: (env: Env) => Effect.Effect<Authentication, Model.Failure>,
 ): ExportedHandler<Env> {
   return {
-    async fetch(request, env, context) {
+    async fetch(received, env, context) {
+      const request = withServiceScheme(received, env);
       const url = new URL(request.url);
       const meta = Responses.metadata(url.origin);
       const sessionUpdates: string[] = [];
